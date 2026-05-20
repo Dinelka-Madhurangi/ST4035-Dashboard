@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binary Logistic Regression Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+    <style>
+        .header-main { font-family: 'Playfair Display', serif; }
+        .header-sub  { font-family: 'Source Sans 3', sans-serif; }
+        @keyframes fadeSlideIn { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:translateY(0); } }
+        .header-animate { animation: fadeSlideIn 0.7s ease both; }
+        .header-animate-delay { animation: fadeSlideIn 0.7s ease 0.2s both; }
+        .viz-icon-ring { animation: fadeSlideIn 0.7s ease 0.05s both; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans min-w-[1280px] p-6">
+
+    <header style="background: linear-gradient(135deg, #0f2554 0%, #1a3a8a 55%, #1e5799 100%);"
+            class="text-white rounded-xl shadow-xl mb-6 overflow-hidden">
+        <div class="flex items-center gap-0">
+
+            <!-- LEFT: decorative visualization graphic -->
+            <div class="flex-shrink-0 flex items-center justify-center px-4 py-2"
+                 style="background:rgba(255,255,255,0.06); border-right:1px solid rgba(255,255,255,0.12); min-width:180px;">
+                <div class="viz-icon-ring">
+                    <svg width="130" height="130" viewBox="0 0 130 130" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Outer ring -->
+                        <circle cx="65" cy="65" r="60" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+                        <!-- ROC-style curve -->
+                        <path d="M20,110 Q30,60 55,45 Q75,32 110,20"
+                              fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- Diagonal reference -->
+                        <line x1="20" y1="110" x2="110" y2="20"
+                              stroke="rgba(255,255,255,0.25)" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <!-- AUC fill -->
+                        <path d="M20,110 Q30,60 55,45 Q75,32 110,20 L110,110 Z"
+                              fill="rgba(96,165,250,0.18)"/>
+                        <!-- Axis lines -->
+                        <line x1="18" y1="18" x2="18" y2="112" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+                        <line x1="18" y1="112" x2="112" y2="112" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+                        <!-- S-curve (logistic) -->
+                        <path d="M25,105 Q35,100 45,88 Q55,72 65,65 Q75,58 85,42 Q95,28 105,22"
+                              fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2"/>
+                        <!-- Data dots -->
+                        <circle cx="38" cy="95" r="3.5" fill="#f87171" opacity="0.9"/>
+                        <circle cx="52" cy="78" r="3.5" fill="#f87171" opacity="0.9"/>
+                        <circle cx="67" cy="60" r="3.5" fill="#60a5fa" opacity="0.9"/>
+                        <circle cx="82" cy="44" r="3.5" fill="#60a5fa" opacity="0.9"/>
+                        <circle cx="96" cy="30" r="3.5" fill="#60a5fa" opacity="0.9"/>
+                        <!-- Decision boundary -->
+                        <line x1="65" y1="18" x2="65" y2="112"
+                              stroke="rgba(250,204,21,0.6)" stroke-width="1.2" stroke-dasharray="5,3"/>
+                        <!-- Corner label -->
+                        <text x="22" y="16" font-size="8" fill="rgba(255,255,255,0.55)" font-family="monospace">TPR</text>
+                        <text x="104" y="122" font-size="8" fill="rgba(255,255,255,0.55)" font-family="monospace">FPR</text>
+                        <!-- AUC badge -->
+                        <rect x="70" y="75" width="38" height="16" rx="4" fill="rgba(96,165,250,0.3)"/>
+                        <text x="89" y="87" font-size="9" fill="#bfdbfe" text-anchor="middle" font-family="monospace">AUC</text>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- CENTRE: main title block -->
+            <div class="flex-1 text-center py-5 px-6">
+                <h1 class="header-main header-animate leading-snug"
+                    style="font-size:1.75rem; font-weight:700; letter-spacing:0.01em; color:#ffffff;
+                           text-shadow: 0 1px 10px rgba(0,0,0,0.25);">
+                    Binary Logistic Regression
+                </h1>
+                <h2 class="header-main header-animate"
+                    style="font-size:1.05rem; font-weight:700; color:rgba(191,219,254,0.88); margin-top:3px;">
+                    Interactive Dashboard
+                </h2>
+                <div class="header-animate-delay flex items-center justify-center gap-3 mt-3">
+                    <span style="display:inline-block; width:32px; height:1px; background:rgba(255,255,255,0.28);"></span>
+                    <p class="header-sub"
+                       style="font-size:0.78rem; font-weight:600; color:rgba(253,230,138,0.92); letter-spacing:0.05em;">
+                        Index No: s16949 &nbsp;|&nbsp; A.G.D. Madhurangi
+                    </p>
+                    <span style="display:inline-block; width:32px; height:1px; background:rgba(255,255,255,0.28);"></span>
+                </div>
+            </div>
+
+
+
+        </div>
+    </header>
+
+    <div class="grid grid-cols-4 gap-6">
+
+        <!-- SIDEBAR CONTROLS -->
+        <div class="col-span-1 bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
+            <h2 class="text-lg font-bold border-b pb-3 mb-4 text-gray-700">Dashboard Controls</h2>
+
+            <div class="mb-5">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-sm font-semibold text-gray-600">Sample Size (n)</label>
+                    <span id="n-val" class="text-sm font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">n = 500</span>
+                </div>
+                <input type="range" id="slider-n" min="100" max="2000" step="50" value="500"
+                    class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-900">
+            </div>
+
+            <div class="mb-5">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-sm font-semibold text-gray-600">Minority Class Ratio</label>
+                    <span id="imbalance-val" class="text-sm font-bold bg-orange-100 text-orange-800 px-2 py-0.5 rounded">15%</span>
+                </div>
+                <input type="range" id="slider-imbalance" min="5" max="50" step="5" value="15"
+                    class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-600">
+            </div>
+
+            <div class="mb-5">
+                <label class="block text-sm font-semibold text-gray-600 mb-2">Balancing Method</label>
+                <div class="grid grid-cols-2 gap-2" id="balancing-group">
+                    <button data-val="None"          class="balance-btn px-3 py-2 bg-blue-900 text-white text-xs font-bold rounded shadow-sm transition">None</button>
+                    <button data-val="Oversampling"  class="balance-btn px-3 py-2 bg-gray-100 text-gray-700 text-xs font-medium rounded hover:bg-gray-200 transition">Oversampling</button>
+                    <button data-val="Undersampling" class="balance-btn px-3 py-2 bg-gray-100 text-gray-700 text-xs font-medium rounded hover:bg-gray-200 transition">Undersampling</button>
+                    <button data-val="SMOTE"         class="balance-btn px-3 py-2 bg-gray-100 text-gray-700 text-xs font-medium rounded hover:bg-gray-200 transition">SMOTE</button>
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="block text-sm font-semibold text-gray-600 mb-2">Link Function</label>
+                <div class="flex flex-col gap-2" id="link-group">
+                    <button data-val="Logit"                  class="link-btn text-left px-4 py-2.5 bg-blue-900 text-white text-sm font-bold rounded shadow-sm border-l-4 border-blue-500 transition">Logit (Log-Odds)</button>
+                    <button data-val="Probit"                 class="link-btn text-left px-4 py-2.5 bg-gray-100 text-gray-700 text-sm font-medium rounded border-l-4 border-transparent hover:bg-gray-200 transition">Probit</button>
+                    <button data-val="Complementary log-log"  class="link-btn text-left px-4 py-2.5 bg-gray-100 text-gray-700 text-sm font-medium rounded border-l-4 border-transparent hover:bg-gray-200 transition">Complementary Log-Log</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN AREA -->
+        <div class="col-span-3 space-y-6">
+
+            <!-- METRIC CARDS -->
+            <div class="grid grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase text-gray-400 tracking-wider">Total Samples</p>
+                    <p id="metric-total" class="text-2xl font-extrabold text-gray-800 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase text-red-400 tracking-wider">Class 1 (Minority)</p>
+                    <p id="metric-class1" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase text-blue-400 tracking-wider">Class 0 (Majority)</p>
+                    <p id="metric-class0" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase text-gray-400 tracking-wider">Imbalance Ratio</p>
+                    <p id="metric-ratio" class="text-2xl font-extrabold text-gray-800 mt-1">1:0.0</p>
+                </div>
+            </div>
+
+            <!-- CHARTS GRID -->
+            <div class="grid grid-cols-2 gap-6">
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-2">Chart 1 — Class Distribution (Before vs After Balancing)</h3>
+                    <div class="h-64"><canvas id="chart-dist"></canvas></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-2">Chart 2 — Fitted Probability Curves </h3>
+                    <div class="h-64"><canvas id="chart-link"></canvas></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-2">Chart 3 — ROC Curve</h3>
+                    <div class="h-64"><canvas id="chart-roc"></canvas></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-3">Chart 4 — Normalized Confusion Matrix</h3>
+                    <div class="grid grid-cols-2 gap-3" id="conf-cards">
+                        <div class="rounded-lg p-3 text-center" style="background:#dcfce7;border:1px solid #86efac">
+                            <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#166534">True Positive Rate</p>
+                            <p id="cm-tpr" class="text-3xl font-extrabold" style="color:#15803d">0.00</p>
+                            <p class="text-xs mt-1" style="color:#166534">Sensitivity · Pred 1 | Act 1</p>
+                        </div>
+                        <div class="rounded-lg p-3 text-center" style="background:#fef9c3;border:1px solid #fde047">
+                            <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#854d0e">False Negative Rate</p>
+                            <p id="cm-fnr" class="text-3xl font-extrabold" style="color:#a16207">0.00</p>
+                            <p class="text-xs mt-1" style="color:#854d0e">Miss Rate · Pred 0 | Act 1</p>
+                        </div>
+                        <div class="rounded-lg p-3 text-center" style="background:#fee2e2;border:1px solid #fca5a5">
+                            <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#991b1b">False Positive Rate</p>
+                            <p id="cm-fpr" class="text-3xl font-extrabold" style="color:#b91c1c">0.00</p>
+                            <p class="text-xs mt-1" style="color:#991b1b">Fall-out · Pred 1 | Act 0</p>
+                        </div>
+                        <div class="rounded-lg p-3 text-center" style="background:#dbeafe;border:1px solid #93c5fd">
+                            <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#1e3a8a">True Negative Rate</p>
+                            <p id="cm-tnr" class="text-3xl font-extrabold" style="color:#1d4ed8">0.00</p>
+                            <p class="text-xs mt-1" style="color:#1e3a8a">Specificity · Pred 0 | Act 0</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-400 text-center mt-3">TPR + FNR = 1 &nbsp;|&nbsp; TNR + FPR = 1</p>
+                </div>
+            </div>
+
+            <!-- FOOTER SUMMARY -->
+            <footer class="bg-gray-800 text-gray-200 p-4 rounded-xl shadow-md flex justify-between items-center text-xs font-medium">
+                <div>
+                    Active Link: <span id="foot-link" class="text-yellow-400 font-bold mr-4">Logit</span>
+                    Active Balancing: <span id="foot-balance" class="text-yellow-400 font-bold">None</span>
+                </div>
+                <div class="flex space-x-6">
+                    <div>AUC: <span id="foot-auc" class="text-green-400 font-bold text-sm">0.000</span></div>
+                    <div>Accuracy: <span id="foot-acc" class="text-green-400 font-bold text-sm">0.0%</span></div>
+                    <div>Sensitivity: <span id="foot-sens" class="text-green-400 font-bold text-sm">0.0%</span></div>
+                    <div>Specificity: <span id="foot-spec" class="text-green-400 font-bold text-sm">0.0%</span></div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let state = { n: 500, imbalance: 0.15, balancing: 'None', link: 'Logit' };
+let chartInstances = {};
+
+// ═══════════════════════════════════════════════════════════════
+// SEEDED PRNG  (gives reproducible data for same slider values)
+// ═══════════════════════════════════════════════════════════════
+function makePRNG(seed) {
+    let s = seed >>> 0;
+    return function () {
+        s = Math.imul(1664525, s) + 1013904223 >>> 0;
+        return s / 4294967296;
+    };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LINK FUNCTIONS  (mathematically correct)
+// ═══════════════════════════════════════════════════════════════
+function logitFn(eta)   { return 1 / (1 + Math.exp(-eta)); }
+function probitFn(eta)  {
+    // Abramowitz & Stegun approximation of Φ(x)
+    const sign = eta < 0 ? -1 : 1;
+    const x = Math.abs(eta);
+    const t = 1 / (1 + 0.2316419 * x);
+    const d = 0.3989422820 * Math.exp(-x * x / 2);
+    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.7814779 + t * (-1.8212560 + t * 1.3302745))));
+    return sign === 1 ? 1 - p : p;
+}
+function cloglogFn(eta) { return 1 - Math.exp(-Math.exp(eta)); }
+
+function getLinkFn() {
+    if (state.link === 'Probit')                return probitFn;
+    if (state.link === 'Complementary log-log') return cloglogFn;
+    return logitFn;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DATA SIMULATION
+//   Class 1 (minority): X ~ N(+1.2, 1)
+//   Class 0 (majority): X ~ N(-1.2, 1)
+//   True linear predictor: eta = 0 + 1.5*X
+// ═══════════════════════════════════════════════════════════════
+function boxMuller(rng) {
+    const u1 = Math.max(rng(), 1e-12);
+    const u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+function simulateDataset(n, imbalance, balancing) {
+    const seed = (n * 31 + Math.round(imbalance * 1000) * 7) >>> 0;
+    const rng  = makePRNG(seed);
+
+    const nMin = Math.round(n * imbalance);
+    const nMaj = n - nMin;
+
+    // Raw samples
+    const raw = [];
+    for (let i = 0; i < nMin; i++) raw.push({ x: boxMuller(rng) + 1.2,  y: 1 });
+    for (let i = 0; i < nMaj; i++) raw.push({ x: boxMuller(rng) - 1.2,  y: 0 });
+
+    // Apply balancing
+    let samples = [...raw];
+
+    if (balancing === 'Oversampling') {
+        // Duplicate minority rows until counts match majority
+        const minority = raw.filter(d => d.y === 1);
+        while (samples.filter(d => d.y === 1).length < nMaj) {
+            samples.push(minority[Math.floor(rng() * minority.length)]);
+        }
+    } else if (balancing === 'Undersampling') {
+        // Keep all minority, randomly keep equal number of majority
+        const minority = raw.filter(d => d.y === 1);
+        const majority = raw.filter(d => d.y === 0);
+        const kept = majority.sort(() => rng() - 0.5).slice(0, nMin);
+        samples = [...minority, ...kept];
+    } else if (balancing === 'SMOTE') {
+        // Synthesise minority samples to reach 85% of majority count
+        const minority = raw.filter(d => d.y === 1);
+        const target   = Math.round(nMaj * 0.85);
+        const toAdd    = Math.max(0, target - nMin);
+        const synth    = [];
+        for (let i = 0; i < toAdd; i++) {
+            const a = minority[Math.floor(rng() * minority.length)].x;
+            const b = minority[Math.floor(rng() * minority.length)].x;
+            synth.push({ x: a + rng() * (b - a), y: 1 });
+        }
+        samples = [...raw, ...synth];
+    }
+
+    return { samples, origMin: nMin, origMaj: nMaj };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PREDICTIONS  using the selected link function
+//
+// In a real fitted logistic regression, severe class imbalance
+// biases the intercept (beta0) toward the majority class.
+// We simulate this with a prior-correction term:
+//   beta0 = log( p1 / p0 )  where p1 = minority proportion
+// When balanced  (p1 ~ 0.5) -> beta0 ~  0  (no bias)
+// When imbalanced(p1 -> 0 ) -> beta0 << 0  (biased to Class 0)
+// This correctly raises FNR and lowers TPR for imbalanced data.
+// ═══════════════════════════════════════════════════════════════
+function predict(samples) {
+    const fn   = getLinkFn();
+    const nPos = samples.filter(d => d.y === 1).length;
+    const nAll = samples.length || 1;
+    const p1   = nPos / nAll;
+    const p0   = 1 - p1;
+    // Intercept reflects log-odds of minority proportion (clamped)
+    const beta0 = Math.log(Math.max(p1, 0.001) / Math.max(p0, 0.001));
+    return samples.map(d => ({
+        prob: fn(beta0 + 1.5 * d.x),
+        y:    d.y
+    }));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROC CURVE  — proper threshold-sweep method
+// Returns array of {fpr, tpr} points and trapezoid AUC
+// ═══════════════════════════════════════════════════════════════
+function computeROC(preds) {
+    const nPos = preds.filter(p => p.y === 1).length;
+    const nNeg = preds.filter(p => p.y === 0).length;
+    if (nPos === 0 || nNeg === 0) return { points: [{x:0,y:0},{x:1,y:1}], auc: 0.5 };
+
+    // Sort descending by predicted probability
+    const sorted = [...preds].sort((a, b) => b.prob - a.prob);
+
+    const points = [{ x: 0, y: 0 }];
+    let tp = 0, fp = 0;
+
+    for (const p of sorted) {
+        if (p.y === 1) tp++; else fp++;
+        points.push({ x: fp / nNeg, y: tp / nPos });
+    }
+    points.push({ x: 1, y: 1 });
+
+    // Trapezoidal AUC
+    let auc = 0;
+    for (let i = 1; i < points.length; i++) {
+        auc += (points[i].x - points[i - 1].x) * (points[i].y + points[i - 1].y) / 2;
+    }
+
+    return { points, auc };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONFUSION MATRIX  — at threshold 0.5, normalised per true class
+// TPR + FNR = 1  (row 1)
+// TNR + FPR = 1  (row 0)
+// ═══════════════════════════════════════════════════════════════
+function computeConfusion(preds, threshold = 0.5) {
+    let tp = 0, fp = 0, tn = 0, fn = 0;
+    for (const p of preds) {
+        const pred = p.prob >= threshold ? 1 : 0;
+        if      (pred === 1 && p.y === 1) tp++;
+        else if (pred === 1 && p.y === 0) fp++;
+        else if (pred === 0 && p.y === 0) tn++;
+        else                               fn++;
+    }
+    const nPos = tp + fn || 1;
+    const nNeg = tn + fp || 1;
+    const total = preds.length || 1;
+    return {
+        tpr:      tp / nPos,          // Sensitivity
+        fnr:      fn / nPos,          // Miss rate   (= 1 - TPR)
+        tnr:      tn / nNeg,          // Specificity (= 1 - FPR)
+        fpr:      fp / nNeg,          // Fall-out    (= 1 - TNR)
+        accuracy: (tp + tn) / total
+    };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHART HELPERS
+// ═══════════════════════════════════════════════════════════════
+function destroyChart(id) {
+    if (chartInstances[id]) { chartInstances[id].destroy(); delete chartInstances[id]; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHART 1 — Class Distribution
+// ═══════════════════════════════════════════════════════════════
+function renderDistChart(origMin, origMaj, balMin, balMaj) {
+    destroyChart('dist');
+    const ctx = document.getElementById('chart-dist').getContext('2d');
+    chartInstances.dist = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Original Dataset', 'After Balancing'],
+            datasets: [
+                {
+                    label: 'Class 0 (Majority)',
+                    data: [origMaj, balMaj],
+                    backgroundColor: '#2563eb',
+                    borderRadius: 4
+                },
+                {
+                    label: 'Class 1 (Minority)',
+                    data: [origMin, balMin],
+                    backgroundColor: '#dc2626',
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: 'Count' } } }
+        }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHART 2 — Link Function Curves  (fine resolution, all 3 shown)
+// ═══════════════════════════════════════════════════════════════
+function renderLinkChart() {
+    destroyChart('link');
+    const ctx = document.getElementById('chart-link').getContext('2d');
+
+    const etas = [];
+    for (let e = -4; e <= 4; e += 0.08) etas.push(parseFloat(e.toFixed(2)));
+
+    const activeW = 4, inactiveW = 1.5;
+    const isLogit  = state.link === 'Logit';
+    const isProbit = state.link === 'Probit';
+    const isClog   = state.link === 'Complementary log-log';
+
+    chartInstances.link = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: etas,
+            datasets: [
+                {
+                    label: 'Logit',
+                    data: etas.map(logitFn),
+                    borderColor: '#1e3a8a',
+                    borderWidth: isLogit  ? activeW : inactiveW,
+                    borderDash:  isLogit  ? []       : [],
+                    pointRadius: 0, tension: 0.3
+                },
+                {
+                    label: 'Probit',
+                    data: etas.map(probitFn),
+                    borderColor: '#10b981',
+                    borderWidth: isProbit ? activeW : inactiveW,
+                    borderDash:  isProbit ? []      : [6, 4],
+                    pointRadius: 0, tension: 0.3
+                },
+                {
+                    label: 'Comp. Log-Log',
+                    data: etas.map(cloglogFn),
+                    borderColor: '#f59e0b',
+                    borderWidth: isClog   ? activeW : inactiveW,
+                    borderDash:  isClog   ? []      : [2, 3],
+                    pointRadius: 0, tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                x: { title: { display: true, text: 'Linear Predictor (η)' },
+                     ticks: { maxTicksLimit: 9 } },
+                y: { min: 0, max: 1, title: { display: true, text: 'P(Y=1 | η)' } }
+            }
+        }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHART 3 — ROC Curve  (real threshold sweep, proper AUC)
+// ═══════════════════════════════════════════════════════════════
+function renderROCChart(rocPoints, auc) {
+    destroyChart('roc');
+    const ctx = document.getElementById('chart-roc').getContext('2d');
+
+    chartInstances.roc = new Chart(ctx, {
+        type: 'line',
+        data: {
+            datasets: [
+                {
+                    label: `Model ROC (AUC = ${auc.toFixed(3)})`,
+                    data: rocPoints,
+                    borderColor: '#9333ea',
+                    borderWidth: 2.5,
+                    fill: false,
+                    tension: 0.2,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Random Classifier',
+                    data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+                    borderColor: '#9ca3af',
+                    borderDash: [6, 5],
+                    borderWidth: 1.5,
+                    fill: false,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                x: {
+                    type: 'linear', min: 0, max: 1,
+                    title: { display: true, text: '1 − Specificity (False Positive Rate)' }
+                },
+                y: {
+                    min: 0, max: 1,
+                    title: { display: true, text: 'Sensitivity (True Positive Rate)' }
+                }
+            }
+        }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHART 4 — Normalised Confusion Matrix (Metric Cards)
+//   TPR + FNR = 1  |  TNR + FPR = 1  (guaranteed by computeConfusion)
+// ═══════════════════════════════════════════════════════════════
+function renderMatrixChart(conf) {
+    document.getElementById("cm-tpr").innerText = conf.tpr.toFixed(2);
+    document.getElementById("cm-fnr").innerText = conf.fnr.toFixed(2);
+    document.getElementById("cm-fpr").innerText = conf.fpr.toFixed(2);
+    document.getElementById("cm-tnr").innerText = conf.tnr.toFixed(2);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN UPDATE  — called on every control change
+// ═══════════════════════════════════════════════════════════════
+function updateDashboard() {
+    state.n         = parseInt(document.getElementById('slider-n').value);
+    state.imbalance = parseInt(document.getElementById('slider-imbalance').value) / 100;
+
+    document.getElementById('n-val').innerText        = `n = ${state.n}`;
+    document.getElementById('imbalance-val').innerText = `${Math.round(state.imbalance * 100)}%`;
+
+    // 1. Simulate data
+    const { samples, origMin, origMaj } = simulateDataset(state.n, state.imbalance, state.balancing);
+
+    const balMin   = samples.filter(d => d.y === 1).length;
+    const balMaj   = samples.filter(d => d.y === 0).length;
+    const total    = samples.length;
+    const ratio    = balMin > 0 ? (balMaj / balMin).toFixed(1) : '∞';
+
+    // 2. Update metric cards
+    document.getElementById('metric-total').innerText  = total.toLocaleString();
+    document.getElementById('metric-class1').innerText = balMin.toLocaleString();
+    document.getElementById('metric-class0').innerText = balMaj.toLocaleString();
+    document.getElementById('metric-ratio').innerText  = `1 : ${ratio}`;
+
+    // 3. Predict & compute metrics
+    const preds          = predict(samples);
+    const { points: rocPoints, auc } = computeROC(preds);
+    const conf           = computeConfusion(preds);
+
+    // 4. Footer
+    document.getElementById('foot-link').innerText    = state.link;
+    document.getElementById('foot-balance').innerText = state.balancing;
+    document.getElementById('foot-auc').innerText     = auc.toFixed(4);
+    document.getElementById('foot-acc').innerText     = `${(conf.accuracy * 100).toFixed(1)}%`;
+    document.getElementById('foot-sens').innerText    = `${(conf.tpr * 100).toFixed(1)}%`;
+    document.getElementById('foot-spec').innerText    = `${(conf.tnr * 100).toFixed(1)}%`;
+
+    // 5. Render charts
+    renderDistChart(origMin, origMaj, balMin, balMaj);
+    renderLinkChart();
+    renderROCChart(rocPoints, auc);
+    renderMatrixChart(conf);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EVENT BINDINGS
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('slider-n').addEventListener('input', updateDashboard);
+document.getElementById('slider-imbalance').addEventListener('input', updateDashboard);
+
+document.querySelectorAll('.balance-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+        document.querySelectorAll('.balance-btn').forEach(b => {
+            b.className = 'balance-btn px-3 py-2 bg-gray-100 text-gray-700 text-xs font-medium rounded hover:bg-gray-200 transition';
+        });
+        e.target.className = 'balance-btn px-3 py-2 bg-blue-900 text-white text-xs font-bold rounded shadow-sm transition';
+        state.balancing = e.target.dataset.val;
+        updateDashboard();
+    });
+});
+
+document.querySelectorAll('.link-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+        const target = e.target.closest('button');
+        document.querySelectorAll('.link-btn').forEach(b => {
+            b.className = 'link-btn text-left px-4 py-2.5 bg-gray-100 text-gray-700 text-sm font-medium rounded border-l-4 border-transparent hover:bg-gray-200 transition';
+        });
+        target.className = 'link-btn text-left px-4 py-2.5 bg-blue-900 text-white text-sm font-bold rounded shadow-sm border-l-4 border-blue-500 transition';
+        state.link = target.dataset.val;
+        updateDashboard();
+    });
+});
+
+window.onload = updateDashboard;
+</script>
+</body>
+</html>
